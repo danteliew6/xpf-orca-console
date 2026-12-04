@@ -227,20 +227,22 @@ export function useOrca(): OrcaState {
   return ctx;
 }
 
-// Stable Okabe-Ito colour per service so a service keeps its colour across charts.
+// Stable Okabe-Ito colour per service so a service keeps its colour across
+// charts. Hex, not var(): ECharts draws on a canvas and renders var()/oklch()
+// as grey, so the chart `colors` prop needs literal hex values.
 const SERVICE_ORDER = ['NJX', 'IMX', 'BDX', 'SPX3', 'SPX5', 'UBB', 'EUX'];
-const CAT_VARS = [
-  'var(--chart-cat-1)',
-  'var(--chart-cat-2)',
-  'var(--chart-cat-3)',
-  'var(--chart-cat-4)',
-  'var(--chart-cat-5)',
-  'var(--chart-cat-6)',
-  'var(--chart-cat-7)',
-  'var(--chart-cat-8)',
+export const OKABE_ITO = [
+  '#0072B2', // blue
+  '#E69F00', // orange
+  '#009E73', // green
+  '#D55E00', // vermillion
+  '#CC79A7', // reddish purple
+  '#56B4E9', // sky blue
+  '#F0E442', // yellow
+  '#999999', // grey
 ];
 
 export function serviceColor(service: string): string {
   const i = SERVICE_ORDER.indexOf(service);
-  return CAT_VARS[(i >= 0 ? i : SERVICE_ORDER.length) % CAT_VARS.length];
+  return OKABE_ITO[(i >= 0 ? i : SERVICE_ORDER.length) % OKABE_ITO.length];
 }

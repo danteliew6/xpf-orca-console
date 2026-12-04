@@ -1,5 +1,15 @@
 import { useMemo } from 'react';
-import { BarChart, DataTable, LineChart, useAnalyticsQuery } from '@databricks/appkit-ui/react';
+import {
+  BarChart,
+  LineChart,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  useAnalyticsQuery,
+} from '@databricks/appkit-ui/react';
 import { sql } from '@databricks/appkit-ui/js';
 import { Link } from 'react-router';
 import { Page, ChartCard } from '../components/Page';
@@ -32,6 +42,8 @@ export function OverviewPage() {
   const ontimeKpi = useAnalyticsQuery('ontime_kpi', {});
   const flashEx = useAnalyticsQuery('flash_exceptions', {});
   const utilMonth = useAnalyticsQuery('util_by_month_service', {});
+  const attention = useAnalyticsQuery('voyages_attention', {});
+  const attentionRows = asRows(attention.data);
 
   const util = pickPeriod(utilKpi.data, 'util_pct');
   const ontime = pickPeriod(ontimeKpi.data, 'on_time_pct');
@@ -147,14 +159,48 @@ export function OverviewPage() {
           </span>
         }
       >
-        <DataTable
-          queryKey="voyages_attention"
-          parameters={{}}
-          pageSize={10}
-          filterColumn="service"
-          filterPlaceholder="Filter by service…"
-          ariaLabel="Voyages needing attention"
-        />
+        <QueryState
+          loading={attention.loading}
+          error={attention.error}
+          isEmpty={attentionRows.length === 0}
+          emptyTitle="Nothing needs attention"
+          emptyHint="No low-utilization sailings or late calls in the last 30 days."
+        >
+          <div className="max-h-[420px] overflow-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Service</TableHead>
+                  <TableHead>Vessel</TableHead>
+                  <TableHead>Voyage</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead className="text-right">Metric</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {attentionRows.map((r, i) => {
+                  const lowUtil = /low utilization/i.test(str(r.reason));
+                  const metric = num(r.metric);
+                  return (
+                    <TableRow key={i}>
+                      <TableCell className="font-medium">{str(r.service)}</TableCell>
+                      <TableCell>{str(r.vessel)}</TableCell>
+                      <TableCell className="tabular-nums">{str(r.voyage_no)}</TableCell>
+                      <TableCell className="text-muted-foreground">{str(r.event_date)}</TableCell>
+                      <TableCell>{str(r.reason)}</TableCell>
+                      <TableCell
+                        className={`text-right tabular-nums ${lowUtil ? 'text-[var(--warning)]' : 'text-[var(--destructive)]'}`}
+                      >
+                        {lowUtil ? fmt.pct1(metric) : fmt.hours(metric)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </QueryState>
       </ChartCard>
     </Page>
   );

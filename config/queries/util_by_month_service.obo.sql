@@ -6,5 +6,6 @@ SELECT
 FROM dante_classic_stable_catalog.xpf_gold.mv_utilization
 WHERE `Sailing Status` = 'DEPARTED'
   AND `Sailing Month` >= add_months(trunc(current_date(), 'MM'), -12)
+  AND `Sailing Month` < trunc(current_date(), 'MM')
 GROUP BY ALL
 ORDER BY month

@@ -20,7 +20,9 @@ export function PersonaBanner() {
   const previewOnly = !config?.personaSecretsConfigured;
 
   return (
-    <Alert variant={previewOnly ? 'warning' : 'default'} className="mb-4">
+    <Alert
+      className={`mb-4 ${previewOnly ? 'border-[var(--warning)] text-foreground [&>svg]:text-[var(--warning)]' : ''}`}
+    >
       <ShieldAlert className="h-4 w-4" />
       <AlertTitle className="flex flex-wrap items-center gap-2">
         Viewing as {personaObj.name}

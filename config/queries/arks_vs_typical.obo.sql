@@ -1,6 +1,8 @@
 -- @param fw INT = 202647
 -- @param cluster STRING = AHE
 -- ARKs flash-week voyages vs a typical flash week.
+-- Reads the governed view directly (the fn_arks_vs_typical table function needs
+-- EXECUTE, which the app's restricted-query OBO token does not carry).
 SELECT
   service,
   vessel,
@@ -11,6 +13,9 @@ SELECT
   CAST(z_capacity AS DOUBLE) AS z_capacity,
   CAST(z_booked AS DOUBLE) AS z_booked,
   CAST(z_eta_shift AS DOUBLE) AS z_eta_shift,
+  differs_from_typical,
   remark
-FROM dante_classic_stable_catalog.xpf_gold.fn_arks_vs_typical(:fw, :cluster)
+FROM dante_classic_stable_catalog.xpf_gold.v_arks_vs_typical
+WHERE flash_week_id = :fw
+  AND flash_cluster = :cluster
 ORDER BY service

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Accordion,
   AccordionContent,
@@ -137,6 +137,7 @@ function ChatWorkspace({ scope }: { scope: string }) {
     }
     startRef.current = null;
     setElapsed(0);
+    return undefined;
   }, [streaming]);
 
   useEffect(() => {
@@ -186,8 +187,12 @@ function ChatWorkspace({ scope }: { scope: string }) {
                 </div>
               </div>
             )}
-            {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} />
+            {messages.map((m, idx) => (
+              <MessageBubble
+                key={m.id}
+                message={m}
+                question={m.role === 'assistant' ? messages[idx - 1]?.content : undefined}
+              />
             ))}
             {streaming && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
@@ -224,7 +229,7 @@ function ChatWorkspace({ scope }: { scope: string }) {
   );
 }
 
-function MessageBubble({ message }: { message: GenieMessageItem }) {
+function MessageBubble({ message, question }: { message: GenieMessageItem; question?: string }) {
   const [rating, setRating] = useState<'up' | 'down' | null>(null);
   if (message.role === 'user') {
     return (
@@ -237,7 +242,11 @@ function MessageBubble({ message }: { message: GenieMessageItem }) {
     );
   }
 
-  const text = message.content?.trim();
+  const raw = message.content?.trim();
+  // Genie often returns the query title as the message content, which just
+  // echoes the question. Treat that as "no narrative" and lean on the evidence.
+  const echo = !!raw && !!question && raw.toLowerCase() === question.trim().toLowerCase();
+  const text = echo ? '' : raw;
   const outOfScope = /out of scope|can't answer|cannot answer|not in (the )?data/i.test(text ?? '');
 
   return (

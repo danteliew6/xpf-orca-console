@@ -1,13 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { Link } from 'react-router';
 import {
   BarChart,
   Badge,
   LineChart,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Table,
   TableBody,
   TableCell,
@@ -23,6 +19,7 @@ import { sql } from '@databricks/appkit-ui/js';
 import { Lock } from 'lucide-react';
 import { Page, ChartCard } from '../components/Page';
 import { QueryState } from '../components/QueryState';
+import { GovernedFnNote } from '../components/GovernedFnNote';
 import { asRows, fmt, isPseudonym, num, str } from '../lib/format';
 import { useOrca } from '../lib/orca';
 
@@ -211,72 +208,19 @@ export function UtilizationPage() {
 }
 
 function FlashCompare() {
-  const [svc, setSvc] = useState('NJX');
-  const [fw, setFw] = useState('202635');
-  const params = useMemo(() => ({ svc: sql.string(svc), fw: sql.int(fw) }), [svc, fw]);
-  const { data, loading, error } = useAnalyticsQuery('fw_vs_trailing8', params);
-  const rows = asRows(data);
-
-  const services = asRows(useAnalyticsQuery('services_list', {}).data).map((r) => str(r.service));
-  const weeks = asRows(useAnalyticsQuery('flash_weeks_list', {}).data);
-
   return (
     <ChartCard
       title="Flash-week comparison"
       description="Port-pair utilization in a flash week vs the trailing 8 flash weeks"
     >
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Select value={svc} onValueChange={setSvc}>
-          <SelectTrigger className="h-8 w-[130px]" aria-label="Service">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(services.length ? services : [svc]).map((s) => (
-              <SelectItem key={s} value={s}>
-                {s}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={fw} onValueChange={setFw}>
-          <SelectTrigger className="h-8 w-[160px]" aria-label="Flash week">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(weeks.length ? weeks : [{ flash_week_id: fw, flash_week_label: fw }]).map((w, i) => (
-              <SelectItem key={i} value={str(w.flash_week_id)}>
-                {str(w.flash_week_label) || str(w.flash_week_id)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <QueryState loading={loading} error={error} isEmpty={rows.length === 0} emptyHint="No port pairs for this selection.">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Port pair</TableHead>
-              <TableHead className="text-right">Flash week %</TableHead>
-              <TableHead className="text-right">Trailing-8 avg %</TableHead>
-              <TableHead className="text-right">Diff (pp)</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r, i) => {
-              const diff = num(r.diff_pp);
-              const tone = diff == null ? '' : diff >= 0 ? 'text-[var(--success)]' : 'text-[var(--destructive)]';
-              return (
-                <TableRow key={i}>
-                  <TableCell className="font-medium">{str(r.port_pair)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt.pct1(num(r.fw_util_pct))}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt.pct1(num(r.trailing8_avg_pct))}</TableCell>
-                  <TableCell className={`text-right tabular-nums font-medium ${tone}`}>{fmt.points(diff)}</TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </QueryState>
+      <GovernedFnNote fn="fn_fw_vs_trailing8" what="port-pair flash-week vs trailing-8 comparison" />
+      <p className="mt-2 text-sm text-muted-foreground">
+        Voyage-level flash-week exceptions are available now on the{' '}
+        <Link to="/flash-week" className="text-primary underline underline-offset-2">
+          Flash Week
+        </Link>{' '}
+        page.
+      </p>
     </ChartCard>
   );
 }

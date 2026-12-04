@@ -58,16 +58,6 @@ declare module "@databricks/appkit-ui/react" {
         parameters: Record<string, never>;
         result: unknown;
       };
-    fw_vs_trailing8: {
-        name: "fw_vs_trailing8";
-        parameters: {
-          /** STRING - use sql.string() */
-          svc: SQLStringMarker;
-          /** INT - use sql.int() */
-          fw: SQLNumberMarker;
-        };
-        result: unknown;
-      };
     glossary: {
         name: "glossary";
         parameters: Record<string, never>;
@@ -175,19 +165,6 @@ declare module "@databricks/appkit-ui/react" {
           /** STRING - use sql.string() */
           service: SQLStringMarker;
         };
-        result: unknown;
-      };
-    vessel_pattern: {
-        name: "vessel_pattern";
-        parameters: {
-          /** STRING - use sql.string() */
-          vsl: SQLStringMarker;
-        };
-        result: unknown;
-      };
-    vessels_list: {
-        name: "vessels_list";
-        parameters: Record<string, never>;
         result: unknown;
       };
     voyages_attention: {

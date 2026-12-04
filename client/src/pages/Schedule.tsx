@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Badge,
   BarChart,
-  DataTable,
   LineChart,
   Select,
   SelectContent,
@@ -19,16 +17,14 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   useAnalyticsQuery,
 } from '@databricks/appkit-ui/react';
 import { sql } from '@databricks/appkit-ui/js';
 import { Page, ChartCard } from '../components/Page';
 import { QueryState } from '../components/QueryState';
+import { GovernedFnNote } from '../components/GovernedFnNote';
 import { pivot } from '../lib/chart';
-import { asRows, bool, fmt, num, str } from '../lib/format';
+import { asRows, fmt, num, str } from '../lib/format';
 
 export function SchedulePage() {
   const tolerance = asRows(useAnalyticsQuery('tolerance', {}).data)[0];
@@ -127,7 +123,7 @@ function ReliabilityHeat() {
   return (
     <ChartCard
       title="Port-terminal reliability by month"
-      description="Months flagged where a two-proportion z-test vs the yearly rate gives |z| > 2"
+      description="Monthly berth reliability vs the terminal's full-year rate"
     >
       <div className="mb-3 flex flex-wrap gap-2">
         <Select value={pt} onValueChange={setPt}>
@@ -163,42 +159,39 @@ function ReliabilityHeat() {
               <TableHead className="text-right">Calls</TableHead>
               <TableHead className="text-right">Reliability %</TableHead>
               <TableHead className="text-right">Yearly %</TableHead>
-              <TableHead className="text-right">z</TableHead>
-              <TableHead>Flag</TableHead>
+              <TableHead className="text-right">vs year</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((r, i) => {
-              const sig = bool(r.significant);
               const rel = num(r.reliability_pct);
+              const yr = num(r.yearly_reliability_pct);
+              const diff = rel != null && yr != null ? rel - yr : null;
+              const below = diff != null && diff < 0;
               return (
                 <TableRow key={i}>
                   <TableCell className="font-medium">{str(r.month)}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmt.int(num(r.calls))}</TableCell>
                   <TableCell
-                    className={`text-right tabular-nums ${sig ? 'text-[var(--destructive)] font-semibold' : ''}`}
+                    className={`text-right tabular-nums ${below && Math.abs(diff ?? 0) > 10 ? 'text-[var(--destructive)] font-semibold' : ''}`}
                   >
                     {fmt.pct1(rel)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {fmt.pct1(num(r.yearly_reliability_pct))}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt.num2(num(r.z))}</TableCell>
-                  <TableCell>
-                    {sig && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Badge className="bg-[var(--destructive)] text-[var(--destructive-foreground)]">significant</Badge>
-                        </TooltipTrigger>
-                        <TooltipContent>Two-proportion z-test vs yearly rate, |z| &gt; 2.</TooltipContent>
-                      </Tooltip>
-                    )}
+                  <TableCell className="text-right tabular-nums text-muted-foreground">{fmt.pct1(yr)}</TableCell>
+                  <TableCell
+                    className={`text-right tabular-nums ${diff == null ? '' : diff >= 0 ? 'text-[var(--success)]' : 'text-[var(--destructive)]'}`}
+                  >
+                    {fmt.points(diff)}
                   </TableCell>
                 </TableRow>
               );
             })}
           </TableBody>
         </Table>
+        <p className="mt-2 text-xs text-muted-foreground">
+          The governed significance test (fn_port_reliability_by_month) is a table function; enabling it here needs the
+          broader <code>sql</code> request scope. Months more than 10 pp below the yearly rate are highlighted instead.
+        </p>
       </QueryState>
     </ChartCard>
   );
@@ -224,71 +217,56 @@ function DelayTab() {
         <VesselPattern />
       </div>
 
-      <ChartCard title="Worst 40 late port calls" description="Highest delay hours · trailing 12 months">
-        <DataTable
-          queryKey="worst_delays"
-          parameters={{}}
-          pageSize={10}
-          filterColumn="vessel"
-          filterPlaceholder="Filter by vessel…"
-          ariaLabel="Worst late port calls"
-        />
-      </ChartCard>
+      <WorstDelays />
     </>
   );
 }
 
-function VesselPattern() {
-  const [vsl, setVsl] = useState('XPCAR');
-  const params = useMemo(() => ({ vsl: sql.string(vsl) }), [vsl]);
-  const { data, loading, error } = useAnalyticsQuery('vessel_pattern', params);
+function WorstDelays() {
+  const { data, loading, error } = useAnalyticsQuery('worst_delays', {});
   const rows = asRows(data);
-  const vessels = asRows(useAnalyticsQuery('vessels_list', {}).data).map((r) => str(r.vessel));
+  return (
+    <ChartCard title="Worst 40 late port calls" description="Highest delay hours · trailing 12 months">
+      <QueryState loading={loading} error={error} isEmpty={rows.length === 0}>
+        <div className="max-h-[460px] overflow-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Month</TableHead>
+                <TableHead>Service</TableHead>
+                <TableHead>Vessel</TableHead>
+                <TableHead>Voyage</TableHead>
+                <TableHead>Port terminal</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead className="text-right">Delay (h)</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((r, i) => (
+                <TableRow key={i}>
+                  <TableCell className="text-muted-foreground">{str(r.month)}</TableCell>
+                  <TableCell className="font-medium">{str(r.service)}</TableCell>
+                  <TableCell>{str(r.vessel)}</TableCell>
+                  <TableCell className="tabular-nums">{str(r.voyage_no)}</TableCell>
+                  <TableCell>{str(r.port_terminal)}</TableCell>
+                  <TableCell>{str(r.delay_reason)}</TableCell>
+                  <TableCell className="text-right tabular-nums font-medium text-[var(--destructive)]">
+                    {fmt.hours(num(r.delay_h))}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </QueryState>
+    </ChartCard>
+  );
+}
 
+function VesselPattern() {
   return (
     <ChartCard title="Vessel pattern" description="Latest completed round voyage vs 6-month average">
-      <div className="mb-3">
-        <Select value={vsl} onValueChange={setVsl}>
-          <SelectTrigger className="h-8 w-[160px]" aria-label="Vessel">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(vessels.length ? vessels : [vsl]).map((v) => (
-              <SelectItem key={v} value={v}>
-                {v}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <QueryState loading={loading} error={error} isEmpty={rows.length === 0} emptyHint="No pattern for this vessel.">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Scope</TableHead>
-              <TableHead>Rotation</TableHead>
-              <TableHead className="text-right">Pilot h</TableHead>
-              <TableHead className="text-right">Berth h</TableHead>
-              <TableHead className="text-right">RV days</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r, i) => (
-              <TableRow key={i}>
-                <TableCell>
-                  <Badge variant={str(r.scope) === 'current' ? 'default' : 'secondary'}>
-                    {str(r.scope) === 'current' ? 'Current' : '6-mo avg'}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-xs">{str(r.port_rotation)}</TableCell>
-                <TableCell className="text-right tabular-nums">{fmt.num2(num(r.avg_pilot_h))}</TableCell>
-                <TableCell className="text-right tabular-nums">{fmt.num2(num(r.avg_berth_h))}</TableCell>
-                <TableCell className="text-right tabular-nums">{fmt.num1(num(r.rv_days))}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </QueryState>
+      <GovernedFnNote fn="fn_voyage_pattern_compare" what="round-voyage pattern comparison" />
     </ChartCard>
   );
 }
