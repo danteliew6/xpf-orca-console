@@ -1,13 +1,11 @@
-import { createBrowserRouter, RouterProvider, Link, NavLink, Outlet, useLocation } from 'react-router';
+import { createBrowserRouter, RouterProvider, NavLink, Outlet, useLocation, Link } from 'react-router';
 import { useState } from 'react';
 import {
+  Avatar,
+  AvatarFallback,
+  Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -16,62 +14,109 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
+  TooltipProvider,
   useIsMobile,
 } from '@databricks/appkit-ui/react';
-import { FileQuestionMark, Menu } from 'lucide-react';
+import { Anchor, FileQuestionMark, Menu, Ship } from 'lucide-react';
+import { OrcaProvider, useOrca } from './lib/orca';
+import { FreshnessChip, PersonaSwitcher, RegionBadge, ServiceSelect } from './components/Header';
+import { OverviewPage } from './pages/Overview';
+import { UtilizationPage } from './pages/Utilization';
+import { SchedulePage } from './pages/Schedule';
+import { FlashWeekPage } from './pages/FlashWeek';
+import { AssistantPage } from './pages/Assistant';
+import { GovernancePage } from './pages/Governance';
 
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-    isActive
-      ? 'bg-primary text-primary-foreground'
-      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-  }`;
-
-const mobileNavLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `block px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-    isActive
-      ? 'bg-primary text-primary-foreground'
-      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-  }`;
-
-type NavLinkClassFn = (props: { isActive: boolean }) => string;
-
-function NavLinks({ className, linkClass, onClick }: { className?: string; linkClass: NavLinkClassFn; onClick?: () => void }) {
-  return (
-    <nav className={className}>
-      <NavLink to="/" end className={linkClass} onClick={onClick}>
-        Home
-      </NavLink>
-    </nav>
-  );
+interface NavItem {
+  to: string;
+  label: string;
+  show: (caps: ReturnType<typeof useOrca>['personaObj']) => boolean;
 }
+
+const NAV: NavItem[] = [
+  { to: '/', label: 'Overview', show: (c) => c.dashboards },
+  { to: '/utilization', label: 'Utilization', show: (c) => c.dashboards },
+  { to: '/schedule', label: 'Schedule Reliability', show: (c) => c.dashboards },
+  { to: '/flash-week', label: 'Flash Week', show: (c) => c.dashboards },
+  { to: '/assistant', label: 'ORCA Assistant', show: (c) => c.canAssistant },
+  { to: '/governance', label: 'Governance & Freshness', show: (c) => c.canGovernance !== 'none' },
+];
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  `px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
+    isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+  }`;
+
+const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `block px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+    isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+  }`;
 
 function Layout() {
   const isMobile = useIsMobile();
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { user, personaObj } = useOrca();
+  const [navOpen, setNavOpen] = useState(false);
+  const items = NAV.filter((n) => n.show(personaObj));
+  const initials = (user ?? 'Me').replace(/@.*/, '').slice(0, 2).toUpperCase();
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <header className="border-b px-4 md:px-6 py-3 flex items-center gap-4">
-        <h1 className="text-lg font-semibold text-foreground">app</h1>
-        {/* Desktop nav — hidden below md breakpoint */}
-        <NavLinks className="hidden md:flex gap-1" linkClass={navLinkClass} />
-        {/* Mobile nav — visible below md breakpoint */}
-        <div className="ml-auto md:hidden">
-          {/* Gate on isMobile so the portaled sheet can't linger on desktop
-              (replaces a set-state-in-effect reset). */}
-          <Sheet open={mobileNavOpen && isMobile} onOpenChange={setMobileNavOpen}>
-            <Button variant="ghost" size="icon" onClick={() => setMobileNavOpen(true)}>
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation</span>
-            </Button>
-            <SheetContent side="left">
-              <SheetHeader>
-                <SheetTitle>Navigation</SheetTitle>
-              </SheetHeader>
-              <NavLinks className="flex flex-col gap-1" linkClass={mobileNavLinkClass} onClick={() => setMobileNavOpen(false)} />
-            </SheetContent>
-          </Sheet>
+      <header className="border-b bg-card">
+        <div className="flex items-center gap-3 px-4 md:px-6 py-2.5">
+          <div className="flex items-center gap-2 text-foreground">
+            <Anchor className="h-5 w-5 text-primary" />
+            <span className="font-semibold tracking-tight">ORCA</span>
+            <span className="hidden text-sm text-muted-foreground sm:inline">Feeder Operations Console</span>
+          </div>
+          <nav className="ml-2 hidden items-center gap-1 lg:flex">
+            {items.map((n) => (
+              <NavLink key={n.to} to={n.to} end={n.to === '/'} className={linkClass}>
+                {n.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <FreshnessChip />
+            <PersonaSwitcher />
+            <Avatar className="h-8 w-8">
+              <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+            </Avatar>
+            <div className="lg:hidden">
+              <Sheet open={navOpen && isMobile} onOpenChange={setNavOpen}>
+                <Button variant="ghost" size="icon" onClick={() => setNavOpen(true)} aria-label="Open navigation">
+                  <Menu className="h-5 w-5" />
+                </Button>
+                <SheetContent side="left">
+                  <SheetHeader>
+                    <SheetTitle className="flex items-center gap-2">
+                      <Ship className="h-4 w-4 text-primary" /> ORCA
+                    </SheetTitle>
+                  </SheetHeader>
+                  <nav className="mt-4 flex flex-col gap-1">
+                    {items.map((n) => (
+                      <NavLink
+                        key={n.to}
+                        to={n.to}
+                        end={n.to === '/'}
+                        className={mobileLinkClass}
+                        onClick={() => setNavOpen(false)}
+                      >
+                        {n.label}
+                      </NavLink>
+                    ))}
+                  </nav>
+                </SheetContent>
+              </Sheet>
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t px-4 md:px-6 py-2 text-sm">
+          <RegionBadge />
+          <ServiceSelect />
+          <Badge variant="outline" className="text-muted-foreground">
+            Period: trailing 12 months
+          </Badge>
+          {user && <span className="ml-auto text-xs text-muted-foreground">{user}</span>}
         </div>
       </header>
 
@@ -84,9 +129,20 @@ function Layout() {
 
 const router = createBrowserRouter([
   {
-    element: <Layout />,
+    element: (
+      <OrcaProvider>
+        <TooltipProvider>
+          <Layout />
+        </TooltipProvider>
+      </OrcaProvider>
+    ),
     children: [
-      { path: '/', element: <HomePage /> },
+      { path: '/', element: <OverviewPage /> },
+      { path: '/utilization', element: <UtilizationPage /> },
+      { path: '/schedule', element: <SchedulePage /> },
+      { path: '/flash-week', element: <FlashWeekPage /> },
+      { path: '/assistant', element: <AssistantPage /> },
+      { path: '/governance', element: <GovernancePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
@@ -96,56 +152,8 @@ export default function App() {
   return <RouterProvider router={router} />;
 }
 
-// `data-appkit-template-home` marks the placeholder home: remove it with the page.
-function HomePage() {
-  return (
-    <div data-appkit-template-home className="max-w-2xl mx-auto space-y-6 mt-8">
-      <div className="text-center">
-        <h2 className="text-3xl font-bold mb-2 text-foreground">
-          Welcome to your Databricks App
-        </h2>
-        <p className="text-lg text-muted-foreground">
-          Powered by Databricks AppKit
-        </p>
-      </div>
-
-      <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle>Getting Started</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">Your app is ready. Explore the resources below to continue building.</p>
-          <ul className="space-y-2 text-sm">
-            <li>
-              <a
-                href="https://github.com/databricks/appkit"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline underline-offset-4 hover:text-primary/80"
-              >
-                AppKit on GitHub →
-              </a>
-            </li>
-            <li>
-              <a
-                href="https://developers.databricks.com/docs/appkit/v0/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline underline-offset-4 hover:text-primary/80"
-              >
-                AppKit documentation →
-              </a>
-            </li>
-          </ul>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
 function NotFoundPage() {
   const { pathname } = useLocation();
-
   return (
     <Empty>
       <EmptyHeader>
@@ -157,11 +165,9 @@ function NotFoundPage() {
           There is no page at <code className="break-all">{pathname}</code>
         </EmptyDescription>
       </EmptyHeader>
-      <EmptyContent>
-        <Button asChild>
-          <Link to="/">Back to home</Link>
-        </Button>
-      </EmptyContent>
+      <Button asChild>
+        <Link to="/">Back to Overview</Link>
+      </Button>
     </Empty>
   );
 }

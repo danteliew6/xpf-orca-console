@@ -199,7 +199,8 @@
             "After init, ensure config/queries/ has at least one .sql file before running npm run typegen"
           ]
         }
-      }
+      },
+      "requiredByTemplate": true
     },
     "design": {
       "name": "design",
@@ -530,7 +531,7 @@
     "command": "databricks apps init",
     "flags": {
       "--name": {
-        "description": "Project name — sets app in package.json, databricks.yml, and .env. Required for non-interactive scaffolding.",
+        "description": "Project name — sets {{.projectName}} in package.json, databricks.yml, and .env. Required for non-interactive scaffolding.",
         "required": true,
         "pattern": "^[a-z][a-z0-9-]*$"
       },

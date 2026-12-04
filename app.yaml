@@ -1,3 +1,18 @@
 command: ['pnpm', 'run', 'start']
 health_check:
   path: /health
+env:
+  - name: DATABRICKS_WAREHOUSE_ID
+    value: "114b2f7bfa1273b1"
+  - name: ORCA_CATALOG
+    value: "dante_classic_stable_catalog"
+  - name: ORCA_GENIE_CAPACITY
+    value: "01f1efbb59a316a58901e418b3dd3118"
+  - name: ORCA_GENIE_SCHEDULE
+    value: "01f1efbb5a5d1f8287ad8c79523de2cc"
+  - name: ORCA_GENIE_ARKS
+    value: "01f1efbb5b1b1d4887051935e1cd2bbf"
+  - name: ORCA_GENIE_FORMULA
+    value: "01f1efbb5bdc1bc080cbdaa723c8ef5c"
+  - name: ORCA_GENIE_COMBINED
+    value: "01f1efbb5ca7112f96f78180670ea89f"
