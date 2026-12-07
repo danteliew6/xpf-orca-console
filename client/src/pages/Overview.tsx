@@ -55,7 +55,7 @@ export function OverviewPage() {
   return (
     <Page
       title="Operations Overview"
-      subtitle={`Governed KPIs for ${service || 'all services'} · trailing 12 months · same numbers as Power BI and the ORCA assistant`}
+      subtitle={`Governed KPIs for ${service || 'all services'} · trailing 12 months · same numbers as Power BI and the Feeder Assistant`}
     >
       {/* KPI row */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

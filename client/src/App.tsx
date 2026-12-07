@@ -17,8 +17,9 @@ import {
   TooltipProvider,
   useIsMobile,
 } from '@databricks/appkit-ui/react';
-import { Anchor, FileQuestionMark, Menu, Ship } from 'lucide-react';
+import { FileQuestionMark, Menu } from 'lucide-react';
 import { OrcaProvider, useOrca } from './lib/orca';
+import { LogoMark, Wordmark } from './components/Brand';
 import { FreshnessChip, PersonaSwitcher, RegionBadge, ServiceSelect } from './components/Header';
 import { OverviewPage } from './pages/Overview';
 import { UtilizationPage } from './pages/Utilization';
@@ -38,7 +39,7 @@ const NAV: NavItem[] = [
   { to: '/utilization', label: 'Utilization', show: (c) => c.dashboards },
   { to: '/schedule', label: 'Schedule Reliability', show: (c) => c.dashboards },
   { to: '/flash-week', label: 'Flash Week', show: (c) => c.dashboards },
-  { to: '/assistant', label: 'ORCA Assistant', show: (c) => c.canAssistant },
+  { to: '/assistant', label: 'Feeder Assistant', show: (c) => c.canAssistant },
   { to: '/governance', label: 'Governance & Freshness', show: (c) => c.canGovernance !== 'none' },
 ];
 
@@ -63,10 +64,12 @@ function Layout() {
     <div className="min-h-screen bg-background flex flex-col">
       <header className="border-b bg-card">
         <div className="flex items-center gap-3 px-4 md:px-6 py-2.5">
-          <div className="flex items-center gap-2 text-foreground">
-            <Anchor className="h-5 w-5 text-primary" />
-            <span className="font-semibold tracking-tight">ORCA</span>
-            <span className="hidden text-sm text-muted-foreground sm:inline">Feeder Operations Console</span>
+          <div className="flex items-center gap-2.5 text-foreground">
+            <LogoMark className="h-7 w-7 shrink-0 text-primary" />
+            <Wordmark className="text-base" />
+            <span className="hidden border-l border-border pl-2.5 text-sm text-muted-foreground lg:inline">
+              Feeder Operations Console
+            </span>
           </div>
           <nav className="ml-2 hidden items-center gap-1 lg:flex">
             {items.map((n) => (
@@ -89,7 +92,8 @@ function Layout() {
                 <SheetContent side="left">
                   <SheetHeader>
                     <SheetTitle className="flex items-center gap-2">
-                      <Ship className="h-4 w-4 text-primary" /> ORCA
+                      <LogoMark className="h-6 w-6 text-primary" />
+                      <Wordmark className="text-sm" />
                     </SheetTitle>
                   </SheetHeader>
                   <nav className="mt-4 flex flex-col gap-1">

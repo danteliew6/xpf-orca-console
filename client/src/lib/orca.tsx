@@ -100,9 +100,9 @@ export const PERSONAS: Persona[] = [
   },
   {
     key: 'genie-agent',
-    name: 'ORCA Agent Identity',
+    name: 'Feeder Assistant Identity',
     applicationId: '224118f6-a953-4195-af37-26a24f40fdc5',
-    story: 'What the chatbot itself can see — assistant only.',
+    story: 'What the assistant itself can see — assistant only.',
     canAssistant: true,
     assistantScopes: 'combined',
     canGovernance: 'none',
@@ -231,15 +231,17 @@ export function useOrca(): OrcaState {
 // charts. Hex, not var(): ECharts draws on a canvas and renders var()/oklch()
 // as grey, so the chart `colors` prop needs literal hex values.
 const SERVICE_ORDER = ['NJX', 'IMX', 'BDX', 'SPX3', 'SPX5', 'UBB', 'EUX'];
+// Matches the --chart-cat-* categorical tokens so a service keeps one colour
+// across every chart. Leads with the X-Press brand orange.
 export const OKABE_ITO = [
-  '#0072B2', // blue
-  '#E69F00', // orange
-  '#009E73', // green
-  '#D55E00', // vermillion
-  '#CC79A7', // reddish purple
-  '#56B4E9', // sky blue
-  '#F0E442', // yellow
-  '#999999', // grey
+  '#EF7A1E', // brand orange
+  '#2B6CB0', // blue
+  '#1F9D6B', // green
+  '#9B5DE5', // purple
+  '#00A6A6', // teal
+  '#E0B000', // gold
+  '#D7263D', // red
+  '#64748B', // slate
 ];
 
 export function serviceColor(service: string): string {

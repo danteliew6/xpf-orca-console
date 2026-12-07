@@ -1,105 +1,110 @@
 @import "@databricks/appkit-ui/styles.css";
 
 /*
-  ORCA Feeder Operations Console — light operational palette.
-  Accent blue #0072B2, warning amber #E69F00, exception coral #D55E00,
-  good teal #009E73. Categorical series use the Okabe-Ito colour-blind-safe set.
+  X-Press Feeders — Feeder Operations Console.
+  Brand orange #EF7A1E on a cool slate neutral. Semantic colours are kept
+  distinct from the brand: exceptions red #D7263D, warning amber #E6A700,
+  on-target green #1F9D6B — so "late / exception" never reads as brand accent.
+  Chart categoricals lead with the brand orange, then a distinct, mostly
+  colour-blind-legible set. Chart values are hex (the renderer can't parse oklch).
 */
 
 :root {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 
-  --background: #f7f9fb;
-  --foreground: #16222e;
+  --background: #f4f6f8;
+  --foreground: #1d2733;
 
   --card: #ffffff;
-  --card-foreground: #16222e;
+  --card-foreground: #1d2733;
   --popover: #ffffff;
-  --popover-foreground: #16222e;
+  --popover-foreground: #1d2733;
 
-  --primary: #0072b2;
+  --primary: #ef7a1e;
   --primary-foreground: #ffffff;
 
-  --secondary: #eef2f6;
-  --secondary-foreground: #28394a;
+  --secondary: #eef1f5;
+  --secondary-foreground: #2a3744;
 
-  --muted: #eef2f6;
-  --muted-foreground: #5a6b7b;
+  --muted: #eef1f5;
+  --muted-foreground: #5c6b7a;
 
-  --accent: #e3eff7;
-  --accent-foreground: #004c78;
+  --accent: #fdeede;
+  --accent-foreground: #a2510a;
 
-  --destructive: #d55e00;
+  --destructive: #d7263d;
   --destructive-foreground: #ffffff;
 
-  --success: #009e73;
+  --success: #1f9d6b;
   --success-foreground: #ffffff;
 
-  --warning: #e69f00;
+  --warning: #e6a700;
   --warning-foreground: #3a2a00;
 
-  --border: #dbe3ea;
-  --input: #dbe3ea;
-  --ring: #0072b2;
+  --border: #e1e6ec;
+  --input: #e1e6ec;
+  --ring: #ef7a1e;
 
-  /* Okabe-Ito categorical palette (services, reasons, etc.) */
-  --chart-cat-1: #0072b2;
-  --chart-cat-2: #e69f00;
-  --chart-cat-3: #009e73;
-  --chart-cat-4: #d55e00;
-  --chart-cat-5: #56b4e9;
-  --chart-cat-6: #cc79a7;
-  --chart-cat-7: #8c6d1f;
-  --chart-cat-8: #44576a;
+  /* Categorical: brand orange first, then distinct hues (services, reasons). */
+  --chart-cat-1: #ef7a1e;
+  --chart-cat-2: #2b6cb0;
+  --chart-cat-3: #1f9d6b;
+  --chart-cat-4: #9b5de5;
+  --chart-cat-5: #00a6a6;
+  --chart-cat-6: #e0b000;
+  --chart-cat-7: #d7263d;
+  --chart-cat-8: #64748b;
 
-  --chart-seq-1: #d6e8f3;
-  --chart-seq-2: #aed2e8;
-  --chart-seq-3: #78b4d8;
-  --chart-seq-4: #4292c6;
-  --chart-seq-5: #1f72ab;
-  --chart-seq-6: #0a5488;
-  --chart-seq-7: #073d66;
-  --chart-seq-8: #052a47;
+  /* Sequential: single-hue orange ramp. */
+  --chart-seq-1: #fdebd9;
+  --chart-seq-2: #fbd3a8;
+  --chart-seq-3: #f7b66e;
+  --chart-seq-4: #f2993b;
+  --chart-seq-5: #e87c12;
+  --chart-seq-6: #c76608;
+  --chart-seq-7: #9c4f07;
+  --chart-seq-8: #6f3804;
 
-  --chart-div-1: #d55e00;
-  --chart-div-2: #e69f00;
-  --chart-div-3: #f0d9a8;
-  --chart-div-4: #eef2f6;
+  /* Diverging: red → neutral → green (z-scores, deltas). */
+  --chart-div-1: #b3261e;
+  --chart-div-2: #d7263d;
+  --chart-div-3: #ef8a5a;
+  --chart-div-4: #f0e2cf;
   --chart-div-5: #bfe3d6;
   --chart-div-6: #66c2a5;
-  --chart-div-7: #009e73;
-  --chart-div-8: #006b4e;
+  --chart-div-7: #1f9d6b;
+  --chart-div-8: #0d6b50;
 
-  --chart-grid: #e4eaf0;
-  --chart-axis-label: #5a6b7b;
+  --chart-grid: #e7ebf0;
+  --chart-axis-label: #5c6b7a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0e1620;
-    --foreground: #e7eef5;
+    --background: #121820;
+    --foreground: #e8edf2;
 
-    --card: #16212d;
-    --card-foreground: #e7eef5;
-    --popover: #16212d;
-    --popover-foreground: #e7eef5;
+    --card: #1a2230;
+    --card-foreground: #e8edf2;
+    --popover: #1a2230;
+    --popover-foreground: #e8edf2;
 
-    --primary: #3ba0e0;
-    --primary-foreground: #04131f;
+    --primary: #f7902f;
+    --primary-foreground: #160b02;
 
-    --secondary: #1d2a37;
-    --secondary-foreground: #e7eef5;
+    --secondary: #232d3b;
+    --secondary-foreground: #e8edf2;
 
-    --muted: #1d2a37;
-    --muted-foreground: #9fb2c2;
+    --muted: #232d3b;
+    --muted-foreground: #a0b1c1;
 
-    --accent: #16303f;
-    --accent-foreground: #9ed2f2;
+    --accent: #3a2512;
+    --accent-foreground: #f6b267;
 
-    --destructive: #f07a2c;
-    --destructive-foreground: #130a04;
+    --destructive: #f26b6b;
+    --destructive-foreground: #180505;
 
-    --success: #2bb98e;
+    --success: #33c08d;
     --success-foreground: #04130d;
 
     --warning: #f0b63a;
@@ -107,37 +112,37 @@
 
     --border: rgba(255, 255, 255, 0.12);
     --input: rgba(255, 255, 255, 0.16);
-    --ring: #3ba0e0;
+    --ring: #f7902f;
 
-    --chart-cat-1: #4ba6dc;
-    --chart-cat-2: #f0b63a;
-    --chart-cat-3: #2bb98e;
-    --chart-cat-4: #f07a2c;
-    --chart-cat-5: #7cc6f0;
-    --chart-cat-6: #dd98c0;
-    --chart-cat-7: #c0a24e;
-    --chart-cat-8: #8ba0b4;
+    --chart-cat-1: #f7902f;
+    --chart-cat-2: #5aa3e0;
+    --chart-cat-3: #33c08d;
+    --chart-cat-4: #bd92f0;
+    --chart-cat-5: #35c6c6;
+    --chart-cat-6: #f0c84a;
+    --chart-cat-7: #f26b6b;
+    --chart-cat-8: #94a6b8;
 
-    --chart-seq-1: #11212f;
-    --chart-seq-2: #163c56;
-    --chart-seq-3: #1d5a80;
-    --chart-seq-4: #2c7aa8;
-    --chart-seq-5: #4097c8;
-    --chart-seq-6: #66b4de;
-    --chart-seq-7: #93cdec;
-    --chart-seq-8: #c4e4f7;
+    --chart-seq-1: #2a1a0c;
+    --chart-seq-2: #4a2d10;
+    --chart-seq-3: #6f4312;
+    --chart-seq-4: #985b12;
+    --chart-seq-5: #c3761a;
+    --chart-seq-6: #e08f2e;
+    --chart-seq-7: #f0ad58;
+    --chart-seq-8: #f8cf97;
 
-    --chart-div-1: #f07a2c;
-    --chart-div-2: #f0b63a;
-    --chart-div-3: #c7a86a;
-    --chart-div-4: #33434f;
-    --chart-div-5: #5aa894;
-    --chart-div-6: #2bb98e;
-    --chart-div-7: #1f9e78;
+    --chart-div-1: #f26b6b;
+    --chart-div-2: #e85a5a;
+    --chart-div-3: #d98a5a;
+    --chart-div-4: #3a4450;
+    --chart-div-5: #4f9e86;
+    --chart-div-6: #33c08d;
+    --chart-div-7: #1f9d6b;
     --chart-div-8: #0d6b50;
 
     --chart-grid: rgba(255, 255, 255, 0.1);
-    --chart-axis-label: #9fb2c2;
+    --chart-axis-label: #a0b1c1;
   }
 }
 
