@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 export type PersonaKey =
@@ -134,13 +134,33 @@ export interface OrcaConfig {
   catalog: string;
   warehouseId: string | null;
   genieScopes: string[];
-  personaSecretsConfigured: boolean;
+  viewAsMode?: string;
   writeEnabled: boolean;
   adminActionsEnabled: boolean;
 }
 
+// Server-confirmed View-as state (what Unity Catalog ABAC is *really* evaluating for this signed-in user).
+export interface ViewAsStatus {
+  viewer: string;
+  effectivePrincipal: string;
+  viewingAs: boolean;
+  isAdmin: boolean;
+  persona: string | null;
+  expiresAt: string | null;
+  serverTime: string;
+}
+
 interface OrcaState {
   config: OrcaConfig | null;
+  viewAs: ViewAsStatus | null;
+  viewAsError: string | null;
+  applying: boolean;
+  // False until the server has confirmed which persona is in force; pages are not rendered before that so no
+  // unfiltered data ever flashes while a persona is being applied.
+  ready: boolean;
+  // Bumped on every successful persona change: remounts pages (new queries) and the assistant (new Genie chat).
+  epoch: number;
+  reapply: () => void;
   configLoading: boolean;
   user: string | null;
   service: string; // '' = all services
@@ -158,8 +178,17 @@ export function OrcaProvider({ children }: { children: ReactNode }) {
   const [configLoading, setConfigLoading] = useState(true);
   const [user, setUser] = useState<string | null>(null);
 
+  const [viewAs, setViewAs] = useState<ViewAsStatus | null>(null);
+  const [viewAsError, setViewAsError] = useState<string | null>(null);
+  const [viewAsLoaded, setViewAsLoaded] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [epoch, setEpoch] = useState(0);
+  const aligned = useRef(false);
+
   const service = searchParams.get('service') ?? '';
-  const persona = (searchParams.get('as') as PersonaKey) ?? 'me';
+  const urlPersona = (searchParams.get('as') as PersonaKey | null) ?? 'me';
+  // Only an allow-listed admin can view as a persona; everyone else is always 'me', whatever the URL says.
+  const persona: PersonaKey = viewAs?.isAdmin && PERSONAS.some((p) => p.key === urlPersona) ? urlPersona : 'me';
 
   useEffect(() => {
     let active = true;
@@ -179,6 +208,93 @@ export function OrcaProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const fetchStatus = useCallback(async (): Promise<ViewAsStatus | null> => {
+    try {
+      const r = await fetch('/api/view-as', { cache: 'no-store' });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`);
+      return (await r.json()) as ViewAsStatus;
+    } catch (e) {
+      setViewAsError(e instanceof Error ? e.message : 'Could not read View-as status');
+      return null;
+    }
+  }, []);
+
+  const postPersona = useCallback(async (key: PersonaKey): Promise<ViewAsStatus> => {
+    const r = await fetch('/api/view-as', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ persona: key }),
+    });
+    const body = (await r.json().catch(() => ({}))) as ViewAsStatus & { error?: string };
+    if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);
+    return body;
+  }, []);
+
+  // Initial sync: the SERVER is the source of truth. A deep link (?as=…) is applied once, for admins only.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const st = await fetchStatus();
+      if (!active) return;
+      setViewAs(st);
+      if (st?.isAdmin && !aligned.current) {
+        aligned.current = true;
+        const wanted = ((searchParams.get('as') as PersonaKey | null) ?? 'me') as PersonaKey;
+        const inForce: PersonaKey = st.viewingAs && st.persona ? (st.persona as PersonaKey) : 'me';
+        if (wanted !== inForce) {
+          setApplying(true);
+          try {
+            const next = await postPersona(wanted);
+            if (active) {
+              setViewAs(next);
+              setViewAsError(null);
+              setEpoch((e) => e + 1);
+            }
+          } catch (e) {
+            if (active) {
+              setViewAsError(e instanceof Error ? e.message : 'Could not apply persona');
+              setSearchParams((prev) => {
+                const n = new URLSearchParams(prev);
+                if (inForce === 'me') n.delete('as');
+                else n.set('as', inForce);
+                return n;
+              }, { replace: true });
+            }
+          } finally {
+            if (active) setApplying(false);
+          }
+        } else if (inForce !== 'me') {
+          // Server already viewing as a persona (e.g. from an earlier session): reflect it in the URL.
+          setSearchParams((prev) => {
+            const n = new URLSearchParams(prev);
+            n.set('as', inForce);
+            return n;
+          }, { replace: true });
+        }
+      } else if (st && !st.isAdmin && searchParams.get('as')) {
+        setSearchParams((prev) => {
+          const n = new URLSearchParams(prev);
+          n.delete('as');
+          return n;
+        }, { replace: true });
+      }
+      if (active) setViewAsLoaded(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the displayed status honest (expiry, changes from another tab).
+  useEffect(() => {
+    if (!viewAs?.isAdmin) return;
+    const t = setInterval(() => {
+      fetchStatus().then((st) => st && setViewAs(st));
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [viewAs?.isAdmin, fetchStatus]);
+
   const setService = (s: string) =>
     setSearchParams(
       (prev) => {
@@ -190,22 +306,41 @@ export function OrcaProvider({ children }: { children: ReactNode }) {
       { replace: true },
     );
 
-  const setPersona = (p: PersonaKey) =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (p && p !== 'me') next.set('as', p);
-        else next.delete('as');
-        // Switching persona starts a fresh assistant conversation.
-        next.delete('conversationId');
-        return next;
-      },
-      { replace: true },
-    );
+  // Apply a persona on the platform FIRST (server-confirmed); only then change the UI.
+  const setPersona = (p: PersonaKey) => {
+    if (!viewAs?.isAdmin || applying) return;
+    setApplying(true);
+    setViewAsError(null);
+    postPersona(p)
+      .then((st) => {
+        setViewAs(st);
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            if (p !== 'me') next.set('as', p);
+            else next.delete('as');
+            next.delete('conversationId'); // fresh assistant conversation
+            return next;
+          },
+          { replace: true },
+        );
+        setEpoch((e) => e + 1);
+      })
+      .catch((e) => setViewAsError(e instanceof Error ? e.message : 'Could not apply persona'))
+      .finally(() => setApplying(false));
+  };
+
+  const reapply = () => setPersona(persona);
 
   const value = useMemo<OrcaState>(
     () => ({
       config,
+      viewAs,
+      viewAsError,
+      applying,
+      ready: viewAsLoaded && !applying,
+      epoch,
+      reapply,
       configLoading,
       user,
       service,
@@ -215,7 +350,7 @@ export function OrcaProvider({ children }: { children: ReactNode }) {
       personaObj: getPersona(persona),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [config, configLoading, user, service, persona],
+    [config, configLoading, user, service, persona, viewAs, viewAsError, applying, viewAsLoaded, epoch],
   );
 
   return <OrcaContext.Provider value={value}>{children}</OrcaContext.Provider>;

@@ -11,6 +11,7 @@ import {
   EmptyMedia,
   EmptyTitle,
   Sheet,
+  Skeleton,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -55,7 +56,7 @@ const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 function Layout() {
   const isMobile = useIsMobile();
-  const { user, personaObj } = useOrca();
+  const { user, personaObj, ready, epoch } = useOrca();
   const [navOpen, setNavOpen] = useState(false);
   const items = NAV.filter((n) => n.show(personaObj));
   const initials = (user ?? 'Me').replace(/@.*/, '').slice(0, 2).toUpperCase();
@@ -125,7 +126,17 @@ function Layout() {
       </header>
 
       <main className="flex-1 p-4 md:p-6">
-        <Outlet />
+        {/* Nothing renders until the platform has confirmed which identity is in force, and the whole page remounts on every
+            persona change so every query (and the assistant's Genie conversation) starts fresh under the new identity. */}
+        {ready ? (
+          <Outlet key={epoch} />
+        ) : (
+          <div className="mx-auto max-w-[1400px] space-y-3" role="status" aria-live="polite">
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-40 w-full" />
+            <p className="text-sm text-muted-foreground">Applying access policies for this view…</p>
+          </div>
+        )}
       </main>
     </div>
   );

@@ -1,31 +1,48 @@
-import { Alert, AlertDescription, AlertTitle, Badge, Button } from '@databricks/appkit-ui/react';
-import { Copy, ShieldAlert } from 'lucide-react';
-import { useOrca, type PersonaKey } from '../lib/orca';
+import { useAnalyticsQuery, Alert, AlertDescription, AlertTitle, Badge, Button } from '@databricks/appkit-ui/react';
+import { Copy, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { asRows, str } from '../lib/format';
+import { useOrca } from '../lib/orca';
 
-// Effective-access summary per persona (mirrors xpf_security.v_persona_effective_access).
-const ACCESS: Record<PersonaKey, { rows: string; names: string; commercial: string }> = {
-  me: { rows: 'All regions', names: 'clear', commercial: 'visible' },
-  'global-manager': { rows: 'All regions', names: 'clear', commercial: 'visible' },
-  'south-asia-ops': { rows: 'South Asia only', names: 'pseudonymised', commercial: 'restricted' },
-  'europe-ops': { rows: 'Europe only', names: 'clear', commercial: 'restricted' },
-  'sea-ops': { rows: 'Southeast Asia only', names: 'pseudonymised', commercial: 'restricted' },
-  'bi-reader': { rows: 'All regions', names: 'pseudonymised', commercial: 'restricted' },
-  'genie-agent': { rows: 'All regions', names: 'pseudonymised', commercial: 'restricted' },
-};
+const truthy = (v: unknown) => String(v).toLowerCase() === 'true';
+
+// "2026-12-07 05:50:12.1" (server time, naive) -> ms
+const ms = (t: string | null) => (t ? Date.parse(t.replace(' ', 'T') + (t.endsWith('Z') ? '' : 'Z')) : NaN);
 
 export function PersonaBanner() {
-  const { persona, personaObj, config } = useOrca();
-  if (persona === 'me') return null;
-  const access = ACCESS[persona];
-  const previewOnly = !config?.personaSecretsConfigured;
+  const { persona, personaObj, viewAs, viewAsError, applying, reapply, setPersona } = useOrca();
+  const { data } = useAnalyticsQuery('persona_matrix', {});
+  const serverPersona = viewAs?.viewingAs ? viewAs.persona : null;
+
+  // Server still impersonating a persona while the UI says "me" (e.g. left over from an earlier session).
+  if (persona === 'me') {
+    if (!serverPersona) return viewAs?.isAdmin && viewAsError ? <ErrorAlert message={viewAsError} /> : null;
+    return (
+      <Alert className="mb-4 border-[var(--warning)] [&>svg]:text-[var(--warning)]">
+        <ShieldAlert className="h-4 w-4" />
+        <AlertTitle>View as {serverPersona} is still active on the server</AlertTitle>
+        <AlertDescription className="space-y-2 text-sm">
+          <p>Your data below is filtered as that persona, not as you.</p>
+          <Button size="sm" variant="outline" disabled={applying} onClick={() => setPersona('me')}>
+            Exit View as
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  const inForce = !!viewAs?.viewingAs && viewAs.persona === persona;
+  const rows = asRows(data).filter((r) => str(r.persona) === `xpf-persona-${persona}`);
+  const visible = rows.filter((r) => truthy(r.rows_visible)).map((r) => str(r.region));
+  const rowsChip = rows.length === 0 ? '—' : visible.length === rows.length ? 'All regions' : `${visible.join(', ')} only`;
+  const names = rows[0] ? str(rows[0].customer_name) : '—';
+  const commercial = rows[0] ? str(rows[0].commercial_terms) : '—';
+  const left = viewAs?.expiresAt && viewAs.serverTime ? Math.max(0, Math.round((ms(viewAs.expiresAt) - ms(viewAs.serverTime)) / 60000)) : null;
 
   return (
-    <Alert
-      className={`mb-4 ${previewOnly ? 'border-[var(--warning)] text-foreground [&>svg]:text-[var(--warning)]' : ''}`}
-    >
-      <ShieldAlert className="h-4 w-4" />
+    <Alert className={`mb-4 ${inForce ? '' : 'border-[var(--destructive)] [&>svg]:text-[var(--destructive)]'}`}>
+      {inForce ? <ShieldCheck className="h-4 w-4" /> : <ShieldAlert className="h-4 w-4" />}
       <AlertTitle className="flex flex-wrap items-center gap-2">
-        Viewing as {personaObj.name}
+        {inForce ? 'Viewing as' : 'NOT FILTERED — View as is not active for'} {personaObj.name}
         {personaObj.applicationId && (
           <span className="inline-flex items-center gap-1 font-mono text-xs font-normal text-muted-foreground">
             {personaObj.applicationId}
@@ -43,20 +60,40 @@ export function PersonaBanner() {
       </AlertTitle>
       <AlertDescription className="space-y-2">
         <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary">Rows: {access.rows}</Badge>
-          <Badge variant="secondary">Customer names: {access.names}</Badge>
-          <Badge variant="secondary">Commercial terms: {access.commercial}</Badge>
+          <Badge variant="secondary">Rows: {rowsChip}</Badge>
+          <Badge variant="secondary">Customer names: {names}</Badge>
+          <Badge variant="secondary">Commercial terms: {commercial}</Badge>
         </div>
-        {previewOnly ? (
+        {inForce ? (
           <p className="text-sm">
-            <strong>Preview only</strong> — persona credentials are not configured in this deployment, so the data is
-            <strong> not</strong> re-filtered as this persona. The panels below still run as you. This panel and the
-            Access Lab show the governed access this persona <em>would</em> have.
+            Enforced by Unity Catalog ABAC. Identity in force on the platform:{' '}
+            <code className="font-mono text-xs">{viewAs?.effectivePrincipal}</code>
+            {left !== null && <> · expires in ~{left} min</>}
           </p>
         ) : (
-          <p className="text-sm">Data below is enforced by Unity Catalog ABAC as this service principal.</p>
+          <div className="space-y-2 text-sm">
+            <p>
+              <strong>The data below is NOT filtered as this persona</strong> — the platform is evaluating access as{' '}
+              <code className="font-mono text-xs">{viewAs?.effectivePrincipal ?? 'unknown'}</code>. The View as session may have
+              expired.
+            </p>
+            <Button size="sm" variant="outline" disabled={applying} onClick={reapply}>
+              Re-apply View as
+            </Button>
+          </div>
         )}
+        {viewAsError && <p className="text-sm text-[var(--destructive)]">{viewAsError}</p>}
       </AlertDescription>
+    </Alert>
+  );
+}
+
+function ErrorAlert({ message }: { message: string }) {
+  return (
+    <Alert className="mb-4 border-[var(--destructive)] [&>svg]:text-[var(--destructive)]">
+      <ShieldAlert className="h-4 w-4" />
+      <AlertTitle>View as unavailable</AlertTitle>
+      <AlertDescription className="text-sm">{message}</AlertDescription>
     </Alert>
   );
 }

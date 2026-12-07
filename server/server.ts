@@ -1,4 +1,5 @@
 import { createApp, server, analytics, genie } from '@databricks/appkit';
+import { applyPersona, HttpError, readStatus } from './viewAs';
 
 const catalog = process.env.ORCA_CATALOG ?? 'dante_classic_stable_catalog';
 
@@ -15,6 +16,9 @@ for (const [alias, id] of Object.entries(spaceEnv)) {
 }
 
 await createApp({
+  // The analytics cache is keyed per signed-in user, not per View-as persona. With caching on, switching persona would
+  // keep returning the previous persona's cached rows, so the governed (ABAC) result would look unchanged.
+  cache: { enabled: false },
   plugins: [
     server(),
     analytics({}),
@@ -31,16 +35,53 @@ await createApp({
         res.json({ user });
       });
 
+
+      // ---- View as (governed impersonation) -------------------------------------------------------------
+      const userToken = (req: { headers: Record<string, string | string[] | undefined> }): string | null => {
+        const t = req.headers['x-forwarded-access-token'];
+        return typeof t === 'string' && t.length > 0 ? t : null;
+      };
+      const fail = (res: { status: (c: number) => { json: (b: unknown) => void } }, err: unknown) => {
+        if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+        console.error('view-as error', err);
+        return res.status(502).json({ error: err instanceof Error ? err.message : 'View-as request failed' });
+      };
+
+      // Who am I really, and which identity do the ABAC policies evaluate right now?
+      app.get('/api/view-as', async (req, res) => {
+        const t = userToken(req);
+        if (!t) return res.status(401).json({ error: 'No user token (user authorization is not enabled for this app).' });
+        try {
+          res.set('Cache-Control', 'no-store');
+          return res.json(await readStatus(t));
+        } catch (err) {
+          return fail(res, err);
+        }
+      });
+
+      // Switch persona ('me' clears). Admin-only; verified server-side from the viewer's own token.
+      app.post('/api/view-as', async (req, res) => {
+        const t = userToken(req);
+        if (!t) return res.status(401).json({ error: 'No user token (user authorization is not enabled for this app).' });
+        const persona = typeof req.body?.persona === 'string' ? req.body.persona : '';
+        if (!persona) return res.status(400).json({ error: 'persona is required' });
+        try {
+          res.set('Cache-Control', 'no-store');
+          return res.json(await applyPersona(t, persona));
+        } catch (err) {
+          return fail(res, err);
+        }
+      });
+
       // Static runtime configuration the client needs to render correctly.
       app.get('/api/config', (_req, res) => {
         res.json({
           catalog,
           warehouseId: process.env.DATABRICKS_WAREHOUSE_ID ?? null,
           genieScopes: Object.keys(genieSpaces),
-          // Persona M2M secrets are not attached in this deployment, so the
-          // "View as" switcher runs in preview-only mode: it reflects the
-          // governed access matrix but does not re-filter data.
-          personaSecretsConfigured: false,
+          // Persona switching is platform-side: the server writes xpf_security.view_as for a verified admin and Unity
+          // Catalog ABAC policies then evaluate every query as that persona (no persona credentials required).
+          viewAsMode: 'platform',
           // Write-backs (glossary edits, governed-logic edits, feedback inserts)
           // and admin job/pipeline triggers require privileges this app does not
           // hold, so those actions are disabled and surfaced as read-only.

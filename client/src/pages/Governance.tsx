@@ -297,7 +297,7 @@ function PersonaMatrix() {
   return (
     <ChartCard
       title="Access Lab — persona matrix"
-      description="Effective access per persona and region (from xpf_security.v_persona_effective_access). Use the View as switcher in the header to preview a persona's experience."
+      description="Effective access per persona and region (from xpf_security.v_persona_effective_access). Use the View as switcher in the header: it makes Unity Catalog evaluate every query (and the assistant) as that persona."
     >
       <DataTable queryKey="persona_matrix" parameters={{}} pageSize={12} filterColumn="persona" filterPlaceholder="Filter by persona…" ariaLabel="Persona access matrix" />
     </ChartCard>

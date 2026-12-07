@@ -20,8 +20,9 @@ export function RegionBadge() {
   const rows = asRows(data);
   const regions = Array.from(new Set(rows.map((r) => str(r.region)).filter(Boolean)));
 
-  const regional = personaObj.key.endsWith('-ops');
-  if (regional && regions.length >= 1) {
+  // Derived from the data the signed-in identity can actually see (row-level security), not from the persona label.
+  const regional = regions.length === 1 && personaObj.key !== 'me';
+  if (regional) {
     return (
       <Badge variant="outline" className="gap-1 border-[var(--destructive)] text-[var(--destructive)]">
         <Lock className="h-3 w-3" /> Viewing: {regions.join(', ')} only
@@ -80,25 +81,25 @@ export function ServiceSelect() {
 }
 
 export function PersonaSwitcher() {
-  const { persona, setPersona, personaObj, config } = useOrca();
-  // Only the presenter (admin) sees the switcher.
-  if (!personaObj.admin && persona === 'me') return null;
+  const { persona, setPersona, viewAs, applying } = useOrca();
+  // Server-verified: only allow-listed administrators ever see the switcher.
+  if (!viewAs?.isAdmin) return null;
   return (
     <div className="flex items-center gap-2">
       <span className="hidden text-xs text-muted-foreground sm:inline">View as</span>
-      <Select value={persona} onValueChange={(v) => setPersona(v as PersonaKey)}>
-        <SelectTrigger className="h-8 w-[200px]" aria-label="View as persona">
+      <Select value={persona} onValueChange={(v) => setPersona(v as PersonaKey)} disabled={applying}>
+        <SelectTrigger className="h-8 w-[210px]" aria-label="View as persona">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {PERSONAS.map((p) => (
             <SelectItem key={p.key} value={p.key}>
               {p.name}
-              {!config?.personaSecretsConfigured && p.key !== 'me' ? ' · preview' : ''}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
+      {applying && <RefreshCw className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-label="Applying persona" />}
     </div>
   );
 }
