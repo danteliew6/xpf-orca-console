@@ -16,3 +16,5 @@ env:
     value: "01f1efbb5bdc1bc080cbdaa723c8ef5c"
   - name: ORCA_GENIE_COMBINED
     value: "01f1efbb5ca7112f96f78180670ea89f"
+  - name: DATABRICKS_GENIE_SPACE_ID
+    valueFrom: genie
